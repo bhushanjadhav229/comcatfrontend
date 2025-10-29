@@ -88,20 +88,34 @@ const BackOfficeDashboard = () => {
 
       // Handle quotations
       if (quotationResponse.status === 'fulfilled' && quotationResponse.value.data.success) {
-        const transformedQuotations = quotationResponse.value.data.quotations.map(quotation => ({
-          id: quotation.quotationNumber,
-          inquiryId: quotation.inquiry?.inquiryNumber || 'N/A',
-          customer: `${quotation.inquiry?.customer?.firstName || ''} ${quotation.inquiry?.customer?.lastName || ''}`.trim() || 'N/A',
-          company: quotation.inquiry?.customer?.companyName || 'N/A',
-          amount: quotation.totalAmount,
-          status: quotation.status,
-          date: new Date(quotation.createdAt).toLocaleDateString('en-US', {
-            month: 'numeric',
-            day: 'numeric',
-            year: 'numeric'
-          }),
-          _id: quotation._id
-        }));
+        console.log('=== QUOTATIONS DATA ===');
+        console.log('Raw quotations:', quotationResponse.value.data.quotations);
+        
+        const transformedQuotations = quotationResponse.value.data.quotations.map(quotation => {
+          console.log(`Quotation ${quotation.quotationNumber}:`, {
+            hasQuotationPdf: !!quotation.quotationPdf,
+            quotationPdf: quotation.quotationPdf
+          });
+          
+          return {
+            id: quotation.quotationNumber,
+            inquiryId: quotation.inquiry?.inquiryNumber || 'N/A',
+            customer: `${quotation.inquiry?.customer?.firstName || ''} ${quotation.inquiry?.customer?.lastName || ''}`.trim() || 'N/A',
+            company: quotation.inquiry?.customer?.companyName || 'N/A',
+            amount: quotation.totalAmount,
+            status: quotation.status,
+            date: new Date(quotation.createdAt).toLocaleDateString('en-US', {
+              month: 'numeric',
+              day: 'numeric',
+              year: 'numeric'
+            }),
+            _id: quotation._id,
+            quotationPdf: quotation.quotationPdf // Original field (no test data)
+          };
+        });
+        
+        console.log('Transformed quotations:', transformedQuotations);
+        console.log('Quotations with PDF:', transformedQuotations.filter(q => q.quotationPdf).length);
         setQuotations(transformedQuotations);
       }
 
@@ -373,12 +387,13 @@ const BackOfficeDashboard = () => {
                 <h3 className="text-lg font-medium text-gray-900">Pending Inquiries</h3>
                 <p className="text-sm text-gray-600 mt-1">Review and create quotations for customer inquiries</p>
               </div>
-              <div className="overflow-x-auto max-h-96 overflow-y-auto" style={{
-                scrollbarWidth: 'thin',
-                scrollbarColor: '#d1d5db #f3f4f6'
-              }}>
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
+              <div className="overflow-x-auto">
+                <div className="max-h-96 overflow-y-auto" style={{
+                  scrollbarWidth: 'thin',
+                  scrollbarColor: '#d1d5db #f3f4f6'
+                }}>
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50 sticky top-0 z-10">
                     <tr>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         INQUIRY
@@ -402,8 +417,8 @@ const BackOfficeDashboard = () => {
                         ACTIONS
                       </th>
                     </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
                     {pendingInquiries.map((inquiry) => (
                       <tr key={inquiry.id} className="hover:bg-gray-50">
                         <td className="px-6 py-4 whitespace-nowrap">
@@ -482,8 +497,9 @@ const BackOfficeDashboard = () => {
                         </td>
                       </tr>
                     ))}
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
@@ -494,12 +510,13 @@ const BackOfficeDashboard = () => {
                 <h3 className="text-lg font-medium text-gray-900">Quotations</h3>
                 <p className="text-sm text-gray-600 mt-1">Manage customer quotations and pricing</p>
               </div>
-              <div className="overflow-x-auto max-h-96 overflow-y-auto" style={{
-                scrollbarWidth: 'thin',
-                scrollbarColor: '#d1d5db #f3f4f6'
-              }}>
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
+              <div className="overflow-x-auto">
+                <div className="max-h-96 overflow-y-auto" style={{
+                  scrollbarWidth: 'thin',
+                  scrollbarColor: '#d1d5db #f3f4f6'
+                }}>
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50 sticky top-0 z-10">
                     <tr>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Inquiry ID
@@ -520,8 +537,8 @@ const BackOfficeDashboard = () => {
                         Actions
                       </th>
                     </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
                     {quotations.map((quotation) => (
                       <tr key={quotation.id} className="hover:bg-gray-50">
                         <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
@@ -548,24 +565,41 @@ const BackOfficeDashboard = () => {
                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                           {quotation.date}
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                          <div className="flex space-x-2">
-                            <Link
-                              to={`/quotation/${quotation._id}`}
-                              className="text-green-600 hover:text-green-900 bg-green-50 px-3 py-1 rounded-md text-sm font-medium"
-                            >
-                              View
-                            </Link>
-                            {quotation.status === 'draft' && (
-                              <button 
-                                onClick={() => handleSendQuotation(quotation._id)}
-                                className="text-blue-600 hover:text-blue-900 bg-blue-50 px-3 py-1 rounded-md text-sm font-medium"
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <div className="flex space-x-2">
+                              <Link
+                                to={`/quotation/${quotation._id}`}
+                                className="text-green-600 hover:text-green-900 bg-green-50 px-3 py-1 rounded-md text-sm font-medium"
                               >
-                                Send
-                              </button>
-                            )}
-                          </div>
-                        </td>
+                                View
+                              </Link>
+                              {quotation.status === 'draft' && (
+                                <button 
+                                  onClick={() => handleSendQuotation(quotation._id)}
+                                  className="text-blue-600 hover:text-blue-900 bg-blue-50 px-3 py-1 rounded-md text-sm font-medium"
+                                >
+                                  Send
+                                </button>
+                              )}
+                              {quotation.quotationPdf && (
+                                <button
+                                  onClick={() => {
+                                    console.log('Opening quotation PDF:', quotation.quotationPdf);
+                                    const pdfUrl = `${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/uploads/quotations/${quotation.quotationPdf}`;
+                                    console.log('PDF URL:', pdfUrl);
+                                    window.open(pdfUrl, '_blank');
+                                  }}
+                                  className="text-white bg-red-600 hover:bg-red-700 px-3 py-1 rounded-md text-sm font-medium inline-flex items-center"
+                                  title="View Quote PDF"
+                                >
+                                  <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                                  </svg>
+                                  Quote PDF
+                                </button>
+                              )}
+                            </div>
+                          </td>
                       </tr>
                     ))}
                     {quotations.length === 0 && (
@@ -575,8 +609,9 @@ const BackOfficeDashboard = () => {
                         </td>
                       </tr>
                     )}
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
@@ -587,12 +622,13 @@ const BackOfficeDashboard = () => {
                 <h3 className="text-lg font-medium text-gray-900">Orders</h3>
                 <p className="text-sm text-gray-600 mt-1">Manage production orders and tracking</p>
               </div>
-              <div className="overflow-x-auto max-h-96 overflow-y-auto" style={{
-                scrollbarWidth: 'thin',
-                scrollbarColor: '#d1d5db #f3f4f6'
-              }}>
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
+              <div className="overflow-x-auto">
+                <div className="max-h-96 overflow-y-auto" style={{
+                  scrollbarWidth: 'thin',
+                  scrollbarColor: '#d1d5db #f3f4f6'
+                }}>
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50 sticky top-0 z-10">
                     <tr>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         Order ID
@@ -613,8 +649,8 @@ const BackOfficeDashboard = () => {
                         Actions
                       </th>
                     </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
                     {orders.map((order) => (
                       <tr key={order.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
@@ -660,8 +696,9 @@ const BackOfficeDashboard = () => {
                       </td>
                     </tr>
                     )}
-                  </tbody>
-                </table>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}
